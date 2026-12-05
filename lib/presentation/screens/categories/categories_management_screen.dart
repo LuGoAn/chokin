@@ -129,7 +129,7 @@ class _CategoriesManagementScreenState extends State<CategoriesManagementScreen>
 
   Widget _buildCategoryList(BuildContext context, List<Category> list, String listType) {
     return ReorderableListView.builder(
-      padding: const EdgeInsets.fromLTRB(Sumi.gutter, 8, Sumi.gutter, 32),
+      padding: EdgeInsets.fromLTRB(Sumi.gutter, 8, Sumi.gutter, 32 + MediaQuery.of(context).viewPadding.bottom),
       buildDefaultDragHandles: false,
       itemCount: list.length,
       footer: Padding(
