@@ -41,6 +41,14 @@ void main() {
       expect(installment.amount, equals(99.89));
     });
 
+    test('Valor com ponto decimal, como o Nubank exporta', () {
+      final entries = NubankCsvParser.parseCsv('''date,title,amount
+2026-12-03,Padaria,15.50
+2026-12-04,Pagamento recebido,-1809.95''');
+
+      expect(entries.map((e) => e.amount), equals([15.50, -1809.95]));
+    });
+
     test('Converts CSV entries to InboxNotification items excluding invoice payments by default', () {
       final entries = NubankCsvParser.parseCsv(sampleCsv);
       final notifs = NubankCsvParser.convertToInboxNotifications(entries: entries);

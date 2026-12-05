@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import '../../core/utils/currency_utils.dart';
 import '../entities/inbox_notification.dart';
 
 class NubankCsvEntry {
@@ -146,9 +147,7 @@ class NubankCsvParser {
       cleaned = cleaned.substring(1).trim();
     }
 
-    cleaned = cleaned.replaceAll('.', '').replaceAll(',', '.');
-
-    final val = double.tryParse(cleaned);
+    final val = CurrencyUtils.parse(cleaned);
     if (val == null) return null;
 
     return isNegative ? -val : val;
