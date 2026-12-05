@@ -260,12 +260,13 @@ class FinancialStateNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> payInvoice(String invoiceId, DateTime paymentDate, {int? customAmountCents}) async {
+  Future<void> payInvoice(String invoiceId, DateTime paymentDate, {int? customAmountCents, bool settleRemainder = false}) async {
     _state = FinancialMovementEngine.processInvoicePayment(
       currentState: _state,
       invoiceId: invoiceId,
       paymentDate: paymentDate,
       customAmountCents: customAmountCents,
+      settleRemainder: settleRemainder,
     );
     await repository.persistFinancialState(_state);
     notifyListeners();

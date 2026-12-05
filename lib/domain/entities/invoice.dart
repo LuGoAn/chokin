@@ -35,6 +35,12 @@ class Invoice {
 
   bool get isPaid => status == InvoiceStatus.paid;
 
+  int get outstandingCents {
+    if (isPaid) return 0;
+    final left = totalAmountCents - (paidAmountCents ?? 0);
+    return left > 0 ? left : 0;
+  }
+
   double get totalAmount => Money.toReais(totalAmountCents);
   double? get paidAmount => paidAmountCents == null ? null : Money.toReais(paidAmountCents!);
 

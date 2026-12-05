@@ -230,12 +230,16 @@ class FinancialMovementEngine {
     required String invoiceId,
     required DateTime paymentDate,
     int? customAmountCents,
+    bool settleRemainder = false,
   }) {
     final invoiceIndex = currentState.invoices.indexWhere((inv) => inv.id == invoiceId);
     if (invoiceIndex == -1) throw Exception('Fatura não encontrada');
 
     final invoice = currentState.invoices[invoiceIndex];
-    final amountToPay = customAmountCents ?? invoice.totalAmountCents;
+    final amountToPay = customAmountCents ?? invoice.outstandingCents;
+    final paidSoFar = (invoice.paidAmountCents ?? 0) + amountToPay;
+    // quitar com menos que o total é desconto
+    final isSettled = settleRemainder || paidSoFar >= invoice.totalAmountCents;
 
     final updatedMovements = List<FinancialMovement>.from(currentState.movements)
       ..add(_cashOut(
@@ -248,9 +252,9 @@ class FinancialMovementEngine {
 
     final updatedInvoices = List<Invoice>.from(currentState.invoices);
     updatedInvoices[invoiceIndex] = invoice.copyWith(
-      status: InvoiceStatus.paid,
+      status: isSettled ? InvoiceStatus.paid : invoice.status,
       paidAt: paymentDate,
-      paidAmountCents: amountToPay,
+      paidAmountCents: paidSoFar,
     );
 
     return currentState.copyWith(
@@ -642,24 +646,28 @@ class FinancialMovementEngine {
         inv.year < activePeriod.year || (inv.year == activePeriod.year && inv.month <= activePeriod.month);
 
     var totalUsed = 0;
-    final futureInvoiceIds = <String>{};
+    final futureInvoices = <String, Invoice>{};
+    final futureUsed = <String, int>{};
     for (final inv in state.invoices) {
       if (inv.cardId != cardId || inv.isPaid) continue;
       if (isUpToActive(inv)) {
-        totalUsed += inv.totalAmountCents;
+        totalUsed += inv.outstandingCents;
       } else {
-        futureInvoiceIds.add(inv.id);
+        futureInvoices[inv.id] = inv;
       }
     }
 
     final txById = {for (final t in state.transactions) t.id: t};
     for (final inst in state.installments) {
-      if (!futureInvoiceIds.contains(inst.invoiceId)) continue;
+      if (!futureInvoices.containsKey(inst.invoiceId)) continue;
       final tx = txById[inst.transactionId];
       if (tx == null || tx.isCancelled) continue;
       if (tx.totalInstallments > 1 && !tx.isRecurring) {
-        totalUsed += inst.amountCents;
+        futureUsed[inst.invoiceId] = (futureUsed[inst.invoiceId] ?? 0) + inst.amountCents;
       }
+    }
+    for (final entry in futureUsed.entries) {
+      totalUsed += math.max<int>(0, entry.value - (futureInvoices[entry.key]!.paidAmountCents ?? 0));
     }
 
     return math.max<int>(0, totalUsed);
@@ -676,7 +684,7 @@ class FinancialMovementEngine {
 
     final committed = state.invoices
         .where((inv) => !inv.isPaid && (inv.year < year || (inv.year == year && inv.month <= month)))
-        .fold<int>(0, (acc, inv) => acc + inv.totalAmountCents);
+        .fold<int>(0, (acc, inv) => acc + inv.outstandingCents);
 
     final reimbSummary = calculateReimbursementsSummary(
       state: state,

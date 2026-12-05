@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/sumi.dart';
 import '../../../core/utils/currency_utils.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/money.dart';
 import '../../../domain/entities/credit_card.dart';
 import '../../../domain/entities/dashboard_summary.dart';
 import '../../../domain/entities/invoice.dart';
@@ -317,7 +318,7 @@ class DashboardScreen extends StatelessWidget {
     final invoice = _invoiceForCard(state, card);
     final now = DateTime.now();
     final isPaid = invoice?.isPaid ?? false;
-    final amountCents = invoice?.totalAmountCents ?? 0;
+    final amountCents = (isPaid ? invoice?.totalAmountCents : invoice?.outstandingCents) ?? 0;
 
     final String status;
     if (invoice == null) {
@@ -486,7 +487,7 @@ class DashboardScreen extends StatelessWidget {
 
     final today = DateUtils.dateOnly(now);
     for (final inv in state.invoices) {
-      if (inv.isPaid || inv.totalAmountCents <= 0) continue;
+      if (inv.outstandingCents <= 0) continue;
       if (inv.effectiveDueDate.isBefore(today) || inv.effectiveDueDate.isAfter(horizon)) continue;
       final card = state.cards.where((c) => c.id == inv.cardId).firstOrNull;
       rows.add((
@@ -495,7 +496,7 @@ class DashboardScreen extends StatelessWidget {
           dateLabel: _relativeDay(inv.effectiveDueDate),
           title: 'Fatura ${card?.name ?? 'do cartão'}',
           detail: 'vencimento',
-          amount: '− ${CurrencyUtils.formatNoSymbol(inv.totalAmount)}',
+          amount: '− ${CurrencyUtils.formatNoSymbol(Money.toReais(inv.outstandingCents))}',
           onTap: () => _showPayInvoiceModal(context, inv),
         ),
       ));
@@ -559,7 +560,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  void _showPayInvoiceModal(BuildContext context, invoice) {
+  void _showPayInvoiceModal(BuildContext context, Invoice invoice) {
     var selectedDate = DateTime.now();
 
     showModalBottomSheet(
@@ -570,7 +571,7 @@ class DashboardScreen extends StatelessWidget {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewPadding.bottom + 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,7 +582,7 @@ class DashboardScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Valor: ${CurrencyUtils.format(invoice.totalAmount)}',
+                    'Valor: ${CurrencyUtils.formatCents(invoice.outstandingCents)}',
                     style: const TextStyle(fontSize: 16, color: AppColors.primaryLight, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),

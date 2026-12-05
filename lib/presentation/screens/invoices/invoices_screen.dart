@@ -54,7 +54,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   String _monthName(Invoice inv) => '${Sumi.shortMonth(inv.month)} ${inv.year}';
 
   Invoice? _currentInvoice(List<Invoice> cardInvoices) {
-    final open = cardInvoices.where((i) => !i.isPaid && i.totalAmountCents > 0).toList()
+    final open = cardInvoices.where((i) => i.outstandingCents > 0).toList()
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
     if (open.isNotEmpty) return open.first;
     final sorted = List.of(cardInvoices)..sort((a, b) => b.dueDate.compareTo(a.dueDate));
@@ -261,6 +261,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       : 'fecha ${_dayMonth(inv.closingDate)} · vence ${_dayMonth(inv.effectiveDueDate)}',
                   style: Sumi.caption,
                 ),
+                if (!inv.isPaid && (inv.paidAmountCents ?? 0) > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${CurrencyUtils.formatCents(inv.paidAmountCents!)} já pagos · faltam ${CurrencyUtils.formatCents(inv.outstandingCents)}',
+                    style: Sumi.caption.copyWith(color: AppColors.textPrimary),
+                  ),
+                ],
               ],
             ),
           ),
@@ -278,7 +285,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             ),
         ],
       ),
-      if (!inv.isPaid && inv.totalAmountCents > 0) ...[
+      if (inv.outstandingCents > 0) ...[
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
@@ -383,21 +390,25 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   void _showPaymentSheet(BuildContext context, Invoice inv) {
     var payDate = DateTime.now();
     var partial = false;
-    final amountCtrl = TextEditingController(text: CurrencyUtils.formatNoSymbol(inv.totalAmount));
+    var settle = false;
+    final due = inv.outstandingCents;
+    final amountCtrl = TextEditingController(text: CurrencyUtils.formatNoSymbol(Money.toReais(due)));
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
-          final amount = partial ? (CurrencyUtils.parseCents(amountCtrl.text) ?? 0) : inv.totalAmountCents;
+          final amount = partial ? (CurrencyUtils.parseCents(amountCtrl.text) ?? 0) : due;
+          final left = due - amount;
+          final asksRemainder = amount > 0 && left > 0;
           final available = math.max(0, notifier.state.availableCents);
           final missing = amount - available;
 
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
             child: SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(Sumi.gutter, 0, Sumi.gutter, 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -406,7 +417,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     Text('Pagar fatura de ${_monthName(inv)}', style: Sumi.bodyStrong.copyWith(fontSize: 18)),
                     const SizedBox(height: 16),
                     SegmentedChoice<bool>(
-                      options: const [(false, 'Valor total'), (true, 'Outro valor')],
+                      options: [(false, due < inv.totalAmountCents ? 'O que falta' : 'Valor total'), (true, 'Outro valor')],
                       value: partial,
                       onChanged: (v) => setSheet(() => partial = v),
                     ),
@@ -421,7 +432,22 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         decoration: underlineDecoration('Valor pago (R\$)'),
                       )
                     else
-                      Text(CurrencyUtils.formatCents(inv.totalAmountCents), style: Sumi.figures(28)),
+                      Text(CurrencyUtils.formatCents(due), style: Sumi.figures(28)),
+                    if (asksRemainder) ...[
+                      const SizedBox(height: 16),
+                      Text('E os ${CurrencyUtils.formatCents(left)} que sobram?', style: Sumi.label),
+                      const SizedBox(height: 8),
+                      SegmentedChoice<bool>(
+                        options: const [(false, 'Ficam em aberto'), (true, 'Foi desconto')],
+                        value: settle,
+                        onChanged: (v) => setSheet(() => settle = v),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        settle ? 'A fatura fecha como paga.' : 'A fatura continua aberta até você pagar o resto.',
+                        style: Sumi.caption,
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     InkWell(
                       onTap: () async {
@@ -471,7 +497,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         onPressed: amount <= 0
                             ? null
                             : () {
-                                notifier.payInvoice(inv.id, payDate, customAmountCents: partial ? amount : null);
+                                notifier.payInvoice(
+                                  inv.id,
+                                  payDate,
+                                  customAmountCents: partial ? amount : null,
+                                  settleRemainder: asksRemainder && settle,
+                                );
                                 Navigator.of(ctx).pop();
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('Pagamento da fatura registrado.')),
