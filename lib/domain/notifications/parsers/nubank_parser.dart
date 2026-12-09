@@ -56,12 +56,12 @@ class NubankParser implements NotificationParser {
     }
 
     final nuApprovedRegex = RegExp(
-      r'APROVADA\s+em\s+([A-Za-z0-9\u00C0-\u00FF\s\.\-_]+?)(?:\s+para\s+o\s+cart[aã]o|\s+no\s+cart[aã]o|\s+com\s+final|\.|$)',
+      r'APROVADA\s+em\s+(.+?)(?:\s+para\s+o\s+cart[aã]o|\s+no\s+cart[aã]o|\s+com\s+final|\.\s*$|$)',
       caseSensitive: false,
     );
     final nuMatch = nuApprovedRegex.firstMatch(rawText) ?? nuApprovedRegex.firstMatch(fullText);
     if (nuMatch != null) {
-      final m = nuMatch.group(1)?.trim();
+      final m = nuMatch.group(1)?.replaceAll(RegExp(r'\s+'), ' ').trim();
       if (m != null && m.isNotEmpty && !_isGenericPhrase(m)) return _cleanMerchantName(m);
     }
 

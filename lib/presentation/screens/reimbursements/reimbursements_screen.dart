@@ -227,6 +227,10 @@ class _ReimbursementsScreenState extends State<ReimbursementsScreen> {
                   targetYear: _selectedYear,
                 ))
             .toList();
+    shown.sort((a, b) {
+      final byDate = _txFor(state, b).purchaseDate.compareTo(_txFor(state, a).purchaseDate);
+      return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+    });
     final expanded = _toggled.contains(person.id) ? !openByDefault : openByDefault;
     final headerValue = _viewAllMonths ? pendingCents : monthDue;
 

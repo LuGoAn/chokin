@@ -44,7 +44,7 @@ class AppUpdateInfo {
 }
 
 class UpdateService {
-  static const currentVersion = '1.1.8';
+  static const currentVersion = '1.1.9';
   static const repoOwner = 'LuGoAn';
   static const repoName = 'chokin';
 

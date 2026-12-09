@@ -18,7 +18,7 @@ abstract class NotificationParser {
     'taxa', 'taxas', 'a partir de', 'por apenas', 'apenas r\$', 'só r\$', 'pré-aprovado', 'pré-aprovada',
     'pre-aprovado', 'pre-aprovada', 'próxima compra', 'proxima compra', 'simule', 'simular', 'contrate',
     'contratar', 'libere', 'conheça', 'conheca', 'experimente', 'saiba mais', 'baixe', 'ative', 'ativar',
-    'abra sua conta', 'peça', 'peca', 'tap', 'campanha', 'vantagens', 'benefício', 'beneficio', 'anuidade'
+    'negada', 'negado', 'abra sua conta', 'peça', 'peca', 'tap', 'campanha', 'vantagens', 'benefício', 'beneficio', 'anuidade'
   ];
 
   static const List<String> transactionKeywords = [
@@ -55,12 +55,16 @@ abstract class NotificationParser {
 
   static double? extractAmount(String text) {
     final explicitRegex = RegExp(
-      r'(?:R\$\s*|BRL\s*)([0-9]{1,3}(?:\.[0-9]{3})*\,[0-9]{2}|[0-9]{1,3}(?:\,[0-9]{3})*\.[0-9]{2}|[0-9]+(?:[\.,][0-9]{2})?|\b[0-9]+\b)',
+      r'(?:R\$[\s ]*|BRL[\s ]*)([0-9]{1,3}(?:\.[0-9]{3})*\,[0-9]{2}|[0-9]{1,3}(?:\.[0-9]{3})+(?![0-9,])|[0-9]{1,3}(?:\,[0-9]{3})*\.[0-9]{2}|[0-9]+(?:[\.,][0-9]{2})?|\b[0-9]+\b)',
       caseSensitive: false,
     );
     final explicitMatch = explicitRegex.firstMatch(text);
     if (explicitMatch != null) {
       final raw = explicitMatch.group(1)!;
+      if (RegExp(r'^[0-9]{1,3}(\.[0-9]{3})+$').hasMatch(raw)) {
+        // "R$ 1.053" sem centavos: o ponto é de milhar
+        return double.tryParse(raw.replaceAll('.', ''));
+      }
       if (raw.contains(',')) {
         final normalized = raw.replaceAll('.', '').replaceAll(',', '.');
         final val = double.tryParse(normalized);
